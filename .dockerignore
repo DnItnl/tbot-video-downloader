@@ -1,0 +1,7 @@
+.git
+.env
+.env.*
+.direnv
+build
+downloads
+erl_crash.dump
