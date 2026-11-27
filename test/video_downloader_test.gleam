@@ -110,8 +110,20 @@ pub fn start_command_test() {
   let deps =
     bot.Dependencies(process.new_subject(), process.new_subject(), 1000)
   let assert Ok(_) = route(incoming, deps, api_client)
-  let _ =
-    mock.assert_called_with_body(calls, "sendMessage", "Send me a video link")
+  let call =
+    mock.assert_called_with_body(
+      calls,
+      "sendMessage",
+      "Send one video link in a separate message.\\n\\nПривет!",
+    )
+  assert string.contains(
+    call.request.body,
+    "Pinterest, TikTok, Instagram, and Vimeo",
+  )
+  assert string.contains(
+    call.request.body,
+    "Pinterest, TikTok, Instagram, Vimeo и других сайтов",
+  )
 }
 
 pub fn invalid_message_test() {
@@ -121,7 +133,11 @@ pub fn invalid_message_test() {
     bot.Dependencies(process.new_subject(), process.new_subject(), 1000)
   let assert Ok(_) = route(incoming, deps, api_client)
   let _ =
-    mock.assert_called_with_body(calls, "sendMessage", "Please send a single")
+    mock.assert_called_with_body(
+      calls,
+      "sendMessage",
+      "video link.\\n\\nПожалуйста, пришлите",
+    )
 }
 
 pub fn busy_user_test() {
@@ -136,7 +152,7 @@ pub fn busy_user_test() {
     mock.assert_called_with_body(
       calls,
       "sendMessage",
-      "wait for your previous video",
+      "previous video.\\n\\nПожалуйста, дождитесь",
     )
   assert process.receive(jobs, 0) == Error(Nil)
 }
@@ -203,7 +219,11 @@ pub fn upload_error_edits_status_and_removes_files_test() {
 
   tracker.wait_until_idle(subject, 1000)
   let _ =
-    mock.assert_called_with_body(calls, "editMessageText", "send the video")
+    mock.assert_called_with_body(
+      calls,
+      "editMessageText",
+      "Please try again later.\\n\\nНе удалось отправить видео.",
+    )
   let assert Ok(video) = process.receive(uploads, 1000)
   assert string.ends_with(video, "/sendVideo")
   assert process.receive(uploads, 0) == Error(Nil)
@@ -229,7 +249,7 @@ pub fn download_timeout_edits_status_and_releases_test() {
     mock.assert_called_with_body(
       calls,
       "editMessageText",
-      "download took too long",
+      "Please try again later.\\n\\nСкачивание заняло слишком много времени.",
     )
   assert tracker.acquire(subject, incoming.from_id) |> is_ok
 }

@@ -43,8 +43,14 @@ const max_upload_bytes = 50_000_000
 
 pub fn routes() -> Router(Nil, TelegaError, Dependencies) {
   router.new("video_downloader")
-  |> router.on_commands(["start", "help"], fn(ctx, _) {
-    reply.text(ctx, "Send me a video link and I’ll download it for you.")
+  |> router.on_command("start", fn(ctx, _) {
+    reply.text(
+      ctx,
+      bilingual(
+        "Hi! I download public videos from sites such as Pinterest, TikTok, Instagram, and Vimeo. Send one video link in a separate message.",
+        "Привет! Я скачиваю общедоступные видео с Pinterest, TikTok, Instagram, Vimeo и других сайтов. Пришлите одну ссылку на видео отдельным сообщением.",
+      ),
+    )
   })
   |> router.fallback(handle_message)
   |> router.use_middleware(
@@ -91,7 +97,14 @@ fn handle_message(
       case video_link(text) {
         Ok(url) if incoming.from_id > 0 ->
           start_download(ctx, incoming.from_id, url)
-        _ -> reply.text(ctx, "Please send a single HTTP or HTTPS video link.")
+        _ ->
+          reply.text(
+            ctx,
+            bilingual(
+              "Please send a single HTTP or HTTPS video link.",
+              "Пожалуйста, пришлите одну HTTP- или HTTPS-ссылку на видео.",
+            ),
+          )
       }
     }
   }
@@ -105,10 +118,21 @@ fn start_download(
   let jobs_tracker = ctx.dependencies.tracker
   case tracker.acquire(jobs_tracker, user_id) {
     Error(tracker.AlreadyActive) ->
-      reply.text(ctx, "Please wait for your previous video.")
+      reply.text(
+        ctx,
+        bilingual(
+          "Please wait for your previous video.",
+          "Пожалуйста, дождитесь предыдущего видео.",
+        ),
+      )
     Error(tracker.Unavailable) -> reply.text(ctx, failure_text(worker.Unknown))
     Ok(lease) ->
-      case reply.with_text(ctx, "Downloading your video…") {
+      case
+        reply.with_text(
+          ctx,
+          bilingual("Downloading your video…", "Скачиваю ваше видео…"),
+        )
+      {
         Error(error) -> {
           tracker.release(jobs_tracker, lease)
           Error(error)
@@ -260,8 +284,16 @@ fn update_status(
     Error(reason) -> {
       let text = case reason {
         DownloadFailed(failure) -> failure_text(failure)
-        FileTooLarge -> "This file exceeds Telegram’s 50 MB upload limit."
-        UploadFailed -> "I couldn’t send the video. Please try again later."
+        FileTooLarge ->
+          bilingual(
+            "This file exceeds Telegram’s 50 MB upload limit.",
+            "Размер файла превышает лимит Telegram в 50 МБ.",
+          )
+        UploadFailed ->
+          bilingual(
+            "I couldn’t send the video. Please try again later.",
+            "Не удалось отправить видео. Попробуйте позже.",
+          )
       }
       case
         reply.edit_text(
@@ -292,14 +324,36 @@ fn update_status(
 
 fn failure_text(failure: worker.Failure) -> String {
   case failure {
-    worker.Busy -> "The service is busy. Please try again in a minute."
-    worker.TimedOut -> "The download took too long. Please try again later."
-    worker.Unsupported -> "This link is not supported."
+    worker.Busy ->
+      bilingual(
+        "The service is busy. Please try again in a minute.",
+        "Сервис занят. Попробуйте через минуту.",
+      )
+    worker.TimedOut ->
+      bilingual(
+        "The download took too long. Please try again later.",
+        "Скачивание заняло слишком много времени. Попробуйте позже.",
+      )
+    worker.Unsupported ->
+      bilingual("This link is not supported.", "Эта ссылка не поддерживается.")
     worker.Unavailable ->
-      "This video is unavailable. It may be private or deleted."
+      bilingual(
+        "This video is unavailable. It may be private or deleted.",
+        "Видео недоступно. Возможно, оно закрыто для просмотра или удалено.",
+      )
     worker.NoFile ->
-      "No video file was downloaded. It may exceed the size limit."
+      bilingual(
+        "No video file was downloaded. It may exceed the size limit.",
+        "Не удалось скачать видео. Возможно, его размер превышает лимит.",
+      )
     worker.Unknown ->
-      "Something went wrong during the download. Please try again later."
+      bilingual(
+        "Something went wrong during the download. Please try again later.",
+        "При скачивании произошла ошибка. Попробуйте позже.",
+      )
   }
+}
+
+fn bilingual(english: String, russian: String) -> String {
+  english <> "\n\n" <> russian
 }
